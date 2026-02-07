@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Quản lý Hóa đơn</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body class="bg-light p-4">
+
+    <div class="container card shadow p-0">
+        <div class="card-header bg-primary text-white d-flex justify-content-between py-3">
+            <h5 class="mb-0">📜 DANH SÁCH ĐƠN HÀNG</h5>
+            <button class="btn btn-light text-primary fw-bold btn-sm" onclick="openModal()">+ Lên đơn mới</button>
+        </div>
+        <div class="card-body">
+            <table class="table table-hover text-center align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã HĐ</th>
+                        <th>Ngày mua</th>
+                        <th>Khách hàng</th>
+                        <th>Tổng tiền</th>
+                    </tr>
+                </thead>
+                <tbody id="hoadontable">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalAddHD" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Tạo đơn hàng mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="fw-bold">Khách hàng</label>
+                        <select id="id_nguoi_dung" class="form-select"></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="fw-bold">Sản phẩm</label>
+                        <select id="id_san_pham" class="form-select"></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="fw-bold">Số lượng</label>
+                        <input type="number" id="so_luong" class="form-control" value="1" min="1">
+                    </div>
+                    <button type="button" id="btnSaveHD" class="btn btn-success w-100">💰 Thanh toán & Xuất đơn</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            loadHoaDon();
+            loadSetup();
+        });
+
+        function loadHoaDon() {
+            $.post('api/hoadon_api.php', { action: 'fetch' }, function(data) {
+                let list = JSON.parse(data);
+                let rows = '';
+                
+                if(list.length === 0) {
+                    rows = '<tr><td colspan="4" class="text-muted">Chưa có đơn hàng nào!</td></tr>';
+                } else {
+                    list.forEach(item => {
+                        // Sửa lỗi hiển thị tên người mua
+                        let tenKhach = item.ten_nguoi_mua ? item.ten_nguoi_mua : '<span class="text-muted">Khách lẻ</span>';
+                        
+                        rows += `<tr>
+                            <td class="fw-bold">#${item.id_hoa_don}</td>
+                            <td>${item.ngay_ban}</td>
+                            <td class="text-primary fw-bold">${tenKhach}</td>
+                            <td class="text-danger fw-bold fs-5">${Number(item.tong_tien).toLocaleString()} đ</td>
+                        </tr>`;
+                    });
+                }
+                $('#hoadontable').html(rows);
+            });
+        }
+
+        function loadSetup() {
+            $.post('api/hoadon_api.php', { action: 'fetch_setup' }, function(data) {
+                let obj = JSON.parse(data);
+                
+                let optU = '';
+                obj.users.forEach(u => { optU += `<option value="${u.id_nguoi_dung}">${u.ten_dang_nhap}</option>`; });
+                $('#id_nguoi_dung').html(optU);
+
+                let optP = '';
+                obj.prods.forEach(p => { 
+                    optP += `<option value="${p.id_san_pham}">${p.ten_san_pham} - ${Number(p.gia_ban).toLocaleString()}đ</option>`; 
+                });
+                $('#id_san_pham').html(optP);
+            });
+        }
+
+        function openModal() {
+            $('#modalAddHD').modal('show');
+        }
+
+        $('#btnSaveHD').click(function() {
+            let user = $('#id_nguoi_dung').val();
+            let sp = $('#id_san_pham').val();
+            
+            if(!user || !sp) { alert("Vui lòng chọn khách hàng và sản phẩm!"); return; }
+
+            $.post('api/hoadon_api.php', {
+                action: 'insert',
+                id_nguoi_dung: user,
+                id_san_pham: sp,
+                so_luong: $('#so_luong').val()
+            }, function(res) {
+                if(res.trim() == 'Success') {
+                    alert("Đã tạo đơn hàng thành công!");
+                    $('#modalAddHD').modal('hide');
+                    loadHoaDon();
+                } else {
+                    alert("Lỗi: " + res);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
